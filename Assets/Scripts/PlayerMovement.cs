@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 
 public class PlayerMovement : MonoBehaviour
@@ -15,13 +16,20 @@ public class PlayerMovement : MonoBehaviour
     public ParticleSystem jumpEffect;
     public ParticleSystem landingDust;
 
+    [Header("Health & Damage")]
+    public int maxHealth = 3;
+    public int currentHealth = 3;
+    public Color flashColor = Color.red;
+    public float flashDuration = 0.15f;
+    public int flashCount = 3;
+
     private Rigidbody2D rb;
     private Animator anim;
     private AudioSource audioSource;
+    private SpriteRenderer spriteRenderer;
 
     private bool isGrounded;
     private bool wasGrounded;
-
     private float horizontalInput;
 
     // Coyote Time
@@ -31,12 +39,12 @@ public class PlayerMovement : MonoBehaviour
     void Start()
     {
         rb = GetComponent<Rigidbody2D>();
-
         anim = GetComponent<Animator>();
-
         audioSource = GetComponent<AudioSource>();
+        spriteRenderer = GetComponent<SpriteRenderer>();
 
         rb.freezeRotation = true;
+        currentHealth = maxHealth;
     }
 
     void Update()
@@ -55,12 +63,15 @@ public class PlayerMovement : MonoBehaviour
         }
 
         // GROUND CHECK
-        isGrounded = Physics2D.OverlapBox(
-            groundCheck.position,
-            new Vector2(0.9f, 0.2f),
-            0f,
-            groundLayer
-        );
+        if (groundCheck != null)
+        {
+            isGrounded = Physics2D.OverlapBox(
+                groundCheck.position,
+                new Vector2(0.9f, 0.2f),
+                0f,
+                groundLayer
+            );
+        }
 
         // LANDING EFFECT
         if (!wasGrounded && isGrounded)
@@ -96,15 +107,11 @@ public class PlayerMovement : MonoBehaviour
         // RUN ANIMATION
         if (anim != null)
         {
-            anim.SetBool(
-                "isRunning",
-                horizontalInput != 0
-            );
+            anim.SetBool("isRunning", horizontalInput != 0);
         }
 
         // JUMP
-        if (Input.GetButtonDown("Jump")
-            && coyoteTimeCounter > 0f)
+        if (Input.GetButtonDown("Jump") && coyoteTimeCounter > 0f)
         {
             Jump();
         }
@@ -130,8 +137,7 @@ public class PlayerMovement : MonoBehaviour
         coyoteTimeCounter = 0f;
 
         // JUMP SOUND
-        if (jumpSound != null
-            && audioSource != null)
+        if (jumpSound != null && audioSource != null)
         {
             audioSource.PlayOneShot(jumpSound);
         }
@@ -141,11 +147,55 @@ public class PlayerMovement : MonoBehaviour
         {
             jumpEffect.Play();
         }
+    }
 
-        // JUMP ANIMATION
-        if (anim != null)
+    public void TakeDamage(int damageAmount)
+    {
+        // Reduce lives
+        currentHealth -= damageAmount;
+        currentHealth = Mathf.Clamp(currentHealth, 0, maxHealth);
+
+        Debug.Log("Asteroid hit player! Remaining Lives: " + currentHealth);
+
+        // Play hit flash visual feedback
+        if (spriteRenderer != null)
         {
-            //anim.SetTrigger("takeOff");
+            StartCoroutine(FlashRoutine());
+        }
+
+        // Check if player ran out of lives
+        if (currentHealth <= 0)
+        {
+            Die();
+        }
+    }
+
+    private IEnumerator FlashRoutine()
+    {
+        Color originalColor = spriteRenderer.color;
+
+        for (int i = 0; i < flashCount; i++)
+        {
+            spriteRenderer.color = flashColor;
+            yield return new WaitForSeconds(flashDuration);
+            spriteRenderer.color = originalColor;
+            yield return new WaitForSeconds(flashDuration);
+        }
+    }
+
+    void Die()
+    {
+        Debug.Log("Player Died!");
+        ResetVelocity();
+    }
+
+    public void ResetVelocity()
+    {
+        if (rb == null) rb = GetComponent<Rigidbody2D>();
+        if (rb != null)
+        {
+            rb.linearVelocity = Vector2.zero;
+            rb.angularVelocity = 0f;
         }
     }
 
@@ -154,20 +204,10 @@ public class PlayerMovement : MonoBehaviour
         if (groundCheck != null)
         {
             Gizmos.color = Color.green;
-
             Gizmos.DrawWireCube(
                 groundCheck.position,
                 new Vector3(0.9f, 0.2f, 0f)
             );
-        }
-    }
-    public void ResetVelocity()
-    {
-        if (rb == null) rb = GetComponent<Rigidbody2D>();
-        if (rb != null)
-        {
-            rb.linearVelocity = Vector2.zero;
-            rb.angularVelocity = 0f;
         }
     }
 }
